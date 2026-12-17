@@ -149,7 +149,8 @@ test('an administrator resets a farm user password with a reason, and cannot res
           reason: 'Phoned support',
         })
       ).status,
-      403,
+      // The console hides itself from anyone who is not an operator.
+      404,
     );
     assert.equal((await admin.post(path(farmer.user.id), { password: NEW_PASSWORD })).status, 400);
     assert.equal(
