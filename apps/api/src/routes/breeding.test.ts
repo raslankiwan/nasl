@@ -371,6 +371,36 @@ describe('the full cycle', () => {
       });
 
       assert.equal(await state(client, farmId, damId), 'aborted');
+
+      const history = await client.get<{
+        abortions: Array<{
+          date: string;
+          suspectedCause: string | null;
+          matingDate: string | null;
+          sireId: string | null;
+          gestationDay: number | null;
+        }>;
+      }>(`${base}/history/${damId}`);
+      assert.deepEqual(
+        history.body.abortions.map(
+          ({ date, suspectedCause, matingDate, sireId, gestationDay }) => ({
+            date,
+            suspectedCause,
+            matingDate,
+            sireId,
+            gestationDay,
+          }),
+        ),
+        [
+          {
+            date: '2026-03-01',
+            suspectedCause: 'brucellosis suspected',
+            matingDate: '2026-01-10',
+            sireId,
+            gestationDay: 50,
+          },
+        ],
+      );
       assert.equal(
         (await client.post(`${base}/matings`, { damId, sireId, startDate: '2026-04-01' })).status,
         201,
