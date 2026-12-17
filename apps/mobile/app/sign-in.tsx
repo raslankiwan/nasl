@@ -10,6 +10,7 @@ import { LanguageToggle } from '../src/components/LanguageToggle';
 import { AppearanceChoice } from '../src/components/AppearanceChoice';
 import { InstallApp } from '../src/components/InstallApp';
 import { VerifyEmail } from '../src/components/VerifyEmail';
+import { ForgotPassword } from '../src/components/ForgotPassword';
 import { passkeysAvailable } from '../src/auth/passkeys';
 import { spacing, createThemedStyles } from '../src/theme';
 
@@ -28,6 +29,8 @@ export default function SignIn() {
   }, []);
   const insets = useSafeAreaInsets();
   const [registering, setRegistering] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [name, setName] = useState('');
@@ -92,9 +95,11 @@ export default function SignIn() {
 
   const changeMode = (next: boolean) => {
     setRegistering(next);
+    setResetting(false);
     setSubmitted(false);
     setVerification(null);
     setError(null);
+    setResetDone(false);
     setPassword('');
     setConfirmation('');
   };
@@ -111,18 +116,30 @@ export default function SignIn() {
               {t(
                 verification
                   ? 'auth:verifyEmail'
-                  : submitted
-                    ? 'auth:emailVerified'
-                    : registering
-                      ? 'auth:register'
-                      : 'auth:signIn',
+                  : resetting
+                    ? 'auth:resetPassword'
+                    : submitted
+                      ? 'auth:emailVerified'
+                      : registering
+                        ? 'auth:register'
+                        : 'auth:signIn',
               )}
             </Title>
             <LanguageToggle compact />
           </View>
           {error ? <Notice tone="danger">{error}</Notice> : null}
+          {resetDone ? <Notice>{t('auth:passwordResetDone')}</Notice> : null}
           <Card>
-            {verification ? (
+            {resetting ? (
+              <ForgotPassword
+                initialEmail={identifier.includes('@') ? identifier.trim() : ''}
+                onBack={() => changeMode(false)}
+                onDone={() => {
+                  changeMode(false);
+                  setResetDone(true);
+                }}
+              />
+            ) : verification ? (
               <VerifyEmail
                 initialEmail={verification.email}
                 initialId={verification.id}
@@ -255,6 +272,17 @@ export default function SignIn() {
                         }
                       })()
                     }
+                  />
+                ) : null}
+                {!registering ? (
+                  <Button
+                    variant="text"
+                    label={t('auth:forgotPassword')}
+                    disabled={busy}
+                    onPress={() => {
+                      changeMode(false);
+                      setResetting(true);
+                    }}
                   />
                 ) : null}
                 {!registering ? (

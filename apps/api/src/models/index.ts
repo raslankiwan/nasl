@@ -22,6 +22,7 @@ export * from './refreshToken.model.ts';
 export * from './rateLimit.model.ts';
 export * from './user.model.ts';
 export * from './emailVerification.model.ts';
+export * from './passwordReset.model.ts';
 export * from './passkey.model.ts';
 export * from './vetProduct.model.ts';
 export * from './weight.model.ts';

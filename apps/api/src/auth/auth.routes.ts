@@ -28,6 +28,7 @@ import {
   sendVerification,
 } from './emailVerification.ts';
 import { passkeyRoutes } from './passkeys.ts';
+import { passwordResetRoutes } from './passwordReset.ts';
 
 const loginSchema = z
   .object({
@@ -52,6 +53,7 @@ export function authRoutes(config: Config, injectedMailer?: VerificationMailer):
   router.use('/email', emailVerificationRoutes(config, sendEmail));
   router.use('/impersonation', impersonationRoutes(config));
   router.use('/passkeys', passkeyRoutes(config));
+  router.use('/password', passwordResetRoutes(config, sendEmail));
 
   const limitOptions: Partial<Options> = {
     windowMs: 15 * 60_000,

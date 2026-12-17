@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { initI18n } from '../i18n';
-import { ApiError } from '../api/client';
+import { apiClient, ApiError } from '../api/client';
 import * as passkeys from '../auth/passkeys';
 import { SignIn } from './SignIn';
 
@@ -47,4 +47,35 @@ test('supported devices offer passkey sign-in and cancellation keeps password lo
   expect(signInWithPasskey).toHaveBeenCalledOnce();
   expect(signIn).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Password')).toBeEnabled();
+});
+
+test('forgot password emails a code, then saves the new password and returns to sign-in', async () => {
+  const post = vi
+    .spyOn(apiClient, 'post')
+    .mockResolvedValueOnce({ resetId: 'reset-1' })
+    .mockResolvedValueOnce({ reset: true });
+  render(<SignIn signIn={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Email or username'), 'ops@example.test');
+  await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
+  expect(screen.getByLabelText('Email address')).toHaveValue('ops@example.test');
+  await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+  await user.type(await screen.findByLabelText('Reset code'), '١٢٣٤٥٦');
+  await user.type(screen.getByLabelText('New password'), 'a-new-passphrase');
+  await user.type(screen.getByLabelText('Confirm password'), 'a-different-one');
+  await user.click(screen.getByRole('button', { name: 'Save new password' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/do not match/);
+  await user.clear(screen.getByLabelText('Confirm password'));
+  await user.type(screen.getByLabelText('Confirm password'), 'a-new-passphrase');
+  await user.click(screen.getByRole('button', { name: 'Save new password' }));
+  expect(await screen.findByRole('status')).toHaveTextContent(/new password/);
+  expect(post).toHaveBeenNthCalledWith(1, '/v1/auth/password/forgot', {
+    email: 'ops@example.test',
+  });
+  expect(post).toHaveBeenNthCalledWith(2, '/v1/auth/password/reset', {
+    resetId: 'reset-1',
+    code: '123456',
+    password: 'a-new-passphrase',
+  });
+  expect(screen.getByLabelText('Password')).toBeInTheDocument();
 });
