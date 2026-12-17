@@ -1,8 +1,22 @@
 import { Text, View } from 'react-native';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatHijriDate, type Locale } from '@nasl/i18n';
-import { pregnancyTimeline, profileFor, type Species } from '@nasl/shared';
+import { pregnancyTimeline, profileFor, type CalendarSpan, type Species } from '@nasl/shared';
 import { radius, spacing, type, createThemedStyles } from '../theme';
+
+/**
+ * A calendar span as words: "3 months and 5 days". Singular is chosen here, not by i18next plural
+ * suffixes, because those need all six Arabic plural forms. A zero part is dropped, so
+ * "0 months and 12 days" reads "12 days".
+ */
+export function formatSpan(t: TFunction<'breeding'>, { months, days }: CalendarSpan): string {
+  const m = months === 1 ? t('durationMonth') : t('durationMonths', { count: months });
+  const d = days === 1 ? t('durationDay') : t('durationDays', { count: days });
+  if (months === 0) return d;
+  if (days === 0) return m;
+  return t('durationAnd', { first: m, second: d });
+}
 
 /**
  * Where a carrying female is in her pregnancy, in calendar months and days, with every date that
@@ -24,15 +38,7 @@ export function PregnancyTimeline({
   const hasRange = Boolean(profileFor(species).gestationRangeDays);
   const progress = Math.min(1, Math.max(0, timeline.gestationDay / timeline.gestationDays));
 
-  // Singular chosen here, not by i18next plural suffixes: those need all six Arabic plural forms.
-  // A zero part is dropped, so "0 months and 12 days" reads "12 days".
-  const duration = ({ months, days }: { months: number; days: number }) => {
-    const m = months === 1 ? t('durationMonth') : t('durationMonths', { count: months });
-    const d = days === 1 ? t('durationDay') : t('durationDays', { count: days });
-    if (months === 0) return d;
-    if (days === 0) return m;
-    return t('durationAnd', { first: m, second: d });
-  };
+  const duration = (span: CalendarSpan) => formatSpan(t, span);
 
   const day = (date: Date) => formatDate(date, locale);
   const range = (window: { from: Date; to: Date }) => `${day(window.from)} – ${day(window.to)}`;

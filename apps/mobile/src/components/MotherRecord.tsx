@@ -3,10 +3,11 @@ import { Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatDate, type Locale } from '@nasl/i18n';
-import { animalLabel } from '@nasl/shared';
+import { animalLabel, calendarSpan } from '@nasl/shared';
 import { api } from '../api/client';
 import type { CachedAnimal } from '../sync/cache';
 import { Body, Card, NavigationRow } from './ui';
+import { formatSpan } from './PregnancyTimeline';
 import { spacing, type, createThemedStyles } from '../theme';
 
 interface BirthRow {
@@ -17,9 +18,27 @@ interface BirthRow {
   live: number;
 }
 
+interface AbortionRow {
+  id: string;
+  date: string;
+  suspectedCause: string | null;
+  /** The mating she lost, when one was on record; with it, the day of gestation. */
+  matingDate: string | null;
+  gestationDay: number | null;
+}
+
+interface History {
+  births: BirthRow[];
+  abortions: AbortionRow[];
+}
+
 /**
- * A mother's lifetime record: how many times she has lambed, how many she has borne, and every
- * child on file, each one a tap away.
+ * A mother's lifetime record: how many times she has lambed, how many she has borne, every
+ * pregnancy she lost and when, and every child on file, each one a tap away.
+ *
+ * The abortions sit beside the lambings because the date of the last loss is what the herder
+ * weighs before putting her back to the ram; the page states the dates and leaves that call to
+ * them and their vet.
  *
  * The children come from the device's copy of the flock, so they show with no signal. The lambing
  * history is network-only for now, like treatments, and says so instead of showing zeros.
@@ -37,7 +56,8 @@ export function MotherRecord({
   const { t, i18n } = useTranslation(['breeding', 'animals', 'common']);
   const locale = (i18n.resolvedLanguage ?? 'ar') as Locale;
   const router = useRouter();
-  const [births, setBirths] = useState<BirthRow[] | null>(null);
+  const { t: tb } = useTranslation('breeding');
+  const [history, setHistory] = useState<History | null>(null);
   // Only a failed request means "offline"; until the first answer, the history is just loading.
   const [failed, setFailed] = useState(false);
 
@@ -45,10 +65,10 @@ export function MotherRecord({
     useCallback(() => {
       let active = true;
       api
-        .get<{ births: BirthRow[] }>(`/v1/farms/${farmId}/breeding/history/${animalId}`)
+        .get<History>(`/v1/farms/${farmId}/breeding/history/${animalId}`)
         .then((res) => {
           if (!active) return;
-          setBirths(res.births);
+          setHistory({ births: res.births, abortions: res.abortions ?? [] });
           setFailed(false);
         })
         .catch(() => {
@@ -60,10 +80,16 @@ export function MotherRecord({
     }, [farmId, animalId]),
   );
 
+  const births = history?.births ?? null;
+  const abortions = history?.abortions ?? null;
   const born = births?.reduce((sum, birth) => sum + birth.born, 0) ?? 0;
   const live = births?.reduce((sum, birth) => sum + birth.live, 0) ?? 0;
   // The history route returns newest first.
   const last = births?.[0];
+  const lastAbortion = abortions?.[0];
+  const sinceLastAbortion = lastAbortion
+    ? calendarSpan(new Date(lastAbortion.date), new Date(new Date().toISOString().slice(0, 10)))
+    : null;
 
   return (
     <>
@@ -73,11 +99,23 @@ export function MotherRecord({
           <Stat label={t('breeding:lambings')} value={births ? String(births.length) : '—'} />
           <Stat label={t('breeding:lambsBornTotal')} value={births ? String(born) : '—'} />
           <Stat label={t('breeding:lambsBornAlive')} value={births ? String(live) : '—'} />
+          <Stat
+            label={t('breeding:abortions')}
+            value={abortions ? String(abortions.length) : '—'}
+          />
           <Stat label={t('breeding:childrenOnRecord')} value={String(childAnimals.length)} />
         </View>
         {last ? (
           <Text style={styles.muted}>
             {t('breeding:lastLambing')}: {formatDate(new Date(last.date), locale)}
+          </Text>
+        ) : null}
+        {lastAbortion && sinceLastAbortion ? (
+          <Text style={styles.muted}>
+            {t('breeding:lastAbortion')}: {formatDate(new Date(lastAbortion.date), locale)} ·{' '}
+            {sinceLastAbortion.months === 0 && sinceLastAbortion.days === 0
+              ? t('common:today')
+              : t('breeding:sinceAbortion', { duration: formatSpan(tb, sinceLastAbortion) })}
           </Text>
         ) : null}
         {births === null ? (
@@ -96,6 +134,34 @@ export function MotherRecord({
                   {t(`breeding:birthTypes.${birth.birthType}` as 'breeding:birthTypes.single')} ·{' '}
                   {t('breeding:lambingSummary', { born: birth.born, live: birth.live })}
                 </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {abortions && abortions.length > 0 ? (
+          <View style={styles.history}>
+            <Text style={styles.subheading}>{t('breeding:abortionHistory')}</Text>
+            {abortions.map((abortion) => (
+              <View key={abortion.id} style={styles.abortion}>
+                <View style={styles.row}>
+                  <Text style={styles.rowLabel}>{formatDate(new Date(abortion.date), locale)}</Text>
+                  <Text style={styles.rowValue}>
+                    {abortion.gestationDay !== null
+                      ? t('breeding:gestationDay', { day: abortion.gestationDay })
+                      : t('breeding:abortion')}
+                  </Text>
+                </View>
+                {abortion.matingDate ? (
+                  <Text style={styles.muted}>
+                    {t('breeding:matedOn')}: {formatDate(new Date(abortion.matingDate), locale)}
+                  </Text>
+                ) : null}
+                {abortion.suspectedCause ? (
+                  <Text style={styles.muted}>
+                    {t('breeding:suspectedCause')}: {abortion.suspectedCause}
+                  </Text>
+                ) : null}
               </View>
             ))}
           </View>
@@ -162,6 +228,7 @@ const useStyles = createThemedStyles((colors) => ({
   },
   rowLabel: { fontSize: type.label, color: colors.muted },
   rowValue: { fontSize: type.body, color: colors.ink, flexShrink: 1, textAlign: 'right' },
+  abortion: { paddingBottom: spacing.sm },
   gap: { height: spacing.md },
   child: { marginBottom: spacing.sm },
 }));

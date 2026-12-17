@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { daysBetween } from '@nasl/shared';
 import type { Config } from '../config.ts';
 import { requireAuth } from '../middleware/requireAuth.ts';
 import { requireFarmAccess } from '../middleware/requireFarmAccess.ts';
 import { farmIdOf, parse, pathParam, userIdOf } from '../http/validate.ts';
 import { BreedingService } from '../services/breeding.service.ts';
 import { CHECK_METHODS, CHECK_RESULTS, MATING_METHODS } from '../models/breeding.model.ts';
-import { Birth, Mating, PregnancyCheck } from '../models/breeding.model.ts';
+import { Abortion, Birth, Mating, PregnancyCheck } from '../models/breeding.model.ts';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const today = () => new Date(new Date().toISOString().slice(0, 10));
@@ -160,11 +161,13 @@ export function breedingRoutes(config: Config): Router {
     const farmId = farmIdOf(req);
     const damId = pathParam(req, 'damId');
 
-    const [matings, checks, births] = await Promise.all([
+    const [matings, checks, births, abortions] = await Promise.all([
       Mating.find({ farmId, damId, deletedAt: null }).sort({ startDate: -1 }).lean().exec(),
       PregnancyCheck.find({ farmId, damId, deletedAt: null }).sort({ date: -1 }).lean().exec(),
       Birth.find({ farmId, damId, deletedAt: null }).sort({ date: -1 }).lean().exec(),
+      Abortion.find({ farmId, damId, deletedAt: null }).sort({ date: -1 }).lean().exec(),
     ]);
+    const matingById = new Map(matings.map((m) => [m._id, m]));
 
     res.json({
       matings: matings.map((m) => ({
@@ -189,6 +192,19 @@ export function breedingRoutes(config: Config): Router {
         born: b.offspring.length,
         live: b.offspring.filter((o) => o.outcome === 'live').length,
       })),
+      // The mating is the one she was carrying from when the loss was recorded, so the day of
+      // gestation is exact rather than guessed from whichever mating came last.
+      abortions: abortions.map((a) => {
+        const mating = a.matingId ? matingById.get(a.matingId) : undefined;
+        return {
+          id: a._id,
+          date: a.date.toISOString().slice(0, 10),
+          suspectedCause: a.suspectedCause ?? null,
+          matingDate: mating ? mating.startDate.toISOString().slice(0, 10) : null,
+          sireId: mating?.sireId ?? null,
+          gestationDay: mating ? daysBetween(mating.startDate, a.date) : null,
+        };
+      }),
     });
   });
 
