@@ -1,7 +1,8 @@
 import { startImpersonation } from '../auth/impersonation.ts';
+import { setPassword } from '../auth/passwordReset.ts';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ACCOUNT_STATUSES, SPECIES } from '@nasl/shared';
+import { ACCOUNT_STATUSES, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, SPECIES } from '@nasl/shared';
 import type { Config } from '../config.ts';
 import { AppError } from '../errors.ts';
 import { Animal } from '../models/animal.model.ts';
@@ -320,6 +321,36 @@ export function adminRoutes(config: Config, mailer?: InvitationMailer): Router {
     res
       .status(201)
       .json(await startImpersonation(userIdOf(req), pathParam(req, 'userId'), reason, config));
+  });
+
+  router.post('/users/:userId/password', async (req, res) => {
+    const { password, reason } = parse(
+      z
+        .object({
+          password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
+          reason: z.string().trim().min(3).max(300),
+        })
+        .strict(),
+      req.body,
+    );
+    const userId = pathParam(req, 'userId');
+    const actorId = userIdOf(req);
+    const user = await User.findById(userId).lean().exec();
+    if (!user) throw AppError.notFound('User not found');
+    // One administrator must never be able to take over another's console access. Operators,
+    // the actor included, recover through the emailed code instead.
+    if (user.isPlatformAdmin || user._id === actorId)
+      throw AppError.forbidden('Operator passwords cannot be reset here.');
+    await setPassword(user._id, password);
+    // The audit trail records who and why, never the password or its hash.
+    await recordAudit({
+      actorId,
+      action: 'user.password.reset_by_admin',
+      targetType: 'user',
+      targetId: user._id,
+      reason,
+    });
+    res.status(204).end();
   });
 
   router.get('/users/:userId', async (req, res) => {

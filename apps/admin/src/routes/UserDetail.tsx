@@ -1,4 +1,5 @@
 import { ImpersonateUser } from '../components/ImpersonateUser';
+import { ResetUserPassword } from '../components/ResetUserPassword';
 import type { AccountStatus } from '@nasl/shared';
 import { useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
@@ -70,6 +71,11 @@ export function UserDetail() {
       {data.status === 'approved' && !data.isPlatformAdmin ? (
         <ImpersonateUser userId={userId} />
       ) : null}
+      {data.isPlatformAdmin ? (
+        <p className="notice">{t('admin:resetPasswordOperator')}</p>
+      ) : (
+        <ResetUserPassword key={userId} userId={userId} />
+      )}
       <AccountReview
         key={userId}
         userId={userId}

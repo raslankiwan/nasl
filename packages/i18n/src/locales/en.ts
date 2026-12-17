@@ -168,10 +168,24 @@ export const en = {
     needAccount: 'New to Nasl? Create an account',
     passwordMismatch: 'The passwords do not match.',
     signInOnlineHint: 'An internet connection is required to sign in or register.',
+    forgotPassword: 'Forgot password?',
+    resetPassword: 'Reset password',
+    resetHint:
+      'Enter the email address of your account. If it has a password, we will email a 6-digit code to choose a new one.',
+    sendResetCode: 'Email me a code',
+    resetCodeHint:
+      'If {{email}} belongs to an account, a code is on its way. It expires in 15 minutes. Check your spam folder too.',
+    resetCode: 'Reset code',
+    newPassword: 'New password',
+    saveNewPassword: 'Save new password',
+    passwordResetDone:
+      'Your password has been changed and you were signed out on every device. Sign in with your new password.',
     signOut: 'Sign out',
     errors: {
       email_unverified: 'Verify your email before signing in or receiving administrator approval.',
       verification_invalid:
+        'This code is incorrect, expired, or already used. Request a new code after five unsuccessful attempts.',
+      reset_invalid:
         'This code is incorrect, expired, or already used. Request a new code after five unsuccessful attempts.',
       passkey_invalid: 'The passkey could not be verified. Try again or use your password.',
 
@@ -500,6 +514,14 @@ export const en = {
     impersonate: 'Access as user',
     impersonateHint:
       'Make changes using this user’s farm permissions. Every change is logged under your administrator account. The session expires after 15 minutes.',
+    resetPassword: 'Reset password',
+    resetPasswordHint:
+      'Set a new password when the user cannot reach their email. Tell them the password privately; they are signed out on every device. Every reset is logged under your administrator account.',
+    resetPasswordOperator:
+      'Administrator passwords cannot be reset here. Administrators use “Forgot password?” on the sign-in page.',
+    resetReason: 'Reason for the reset',
+    setNewPassword: 'Set new password',
+    passwordResetSaved: 'Password changed. The user was signed out on every device.',
     supportReason: 'Reason for access',
     startSupport: 'Prepare support session',
     openSupport: 'Open user app · link valid for 60 seconds',

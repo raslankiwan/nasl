@@ -19,6 +19,7 @@ export const ERROR_CODES = [
   'email_delivery_failed',
   'email_unverified',
   'verification_invalid',
+  'reset_invalid',
   'passkey_invalid',
   'internal',
 ] as const;
@@ -41,6 +42,7 @@ const STATUS: Record<ErrorCode, number> = {
   email_delivery_failed: 503,
   email_unverified: 403,
   verification_invalid: 400,
+  reset_invalid: 400,
   passkey_invalid: 400,
   internal: 500,
 };

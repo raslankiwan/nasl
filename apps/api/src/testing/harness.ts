@@ -154,7 +154,9 @@ export async function makePlatformAdmin(userId: string): Promise<void> {
 }
 
 export async function verifyTestEmail(baseUrl: string, email: string) {
-  const message = verificationMessages.findLast((entry) => entry.email === email.toLowerCase());
+  const message = verificationMessages.findLast(
+    (entry) => entry.email === email.toLowerCase() && entry.purpose !== 'reset',
+  );
   if (!message) throw new Error('No verification email in test mailbox');
   const result = await api(baseUrl).post('/v1/auth/email/verify', {
     verificationId: message.id,
