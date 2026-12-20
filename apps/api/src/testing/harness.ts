@@ -58,7 +58,7 @@ export async function withServer<T>(app: Express, fn: (baseUrl: string) => Promi
   }
 }
 
-export function api(baseUrl: string, token?: string) {
+export function api(baseUrl: string, token?: string, extraHeaders: Record<string, string> = {}) {
   const request = async <T>(
     method: string,
     path: string,
@@ -69,6 +69,7 @@ export function api(baseUrl: string, token?: string) {
       headers: {
         'content-type': 'application/json',
         ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...extraHeaders,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -82,7 +83,8 @@ export function api(baseUrl: string, token?: string) {
     put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
     patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
     delete: <T>(path: string) => request<T>('DELETE', path),
-    as: (nextToken: string) => api(baseUrl, nextToken),
+    as: (nextToken: string) => api(baseUrl, nextToken, extraHeaders),
+    withHeaders: (headers: Record<string, string>) => api(baseUrl, token, headers),
   };
 }
 

@@ -109,9 +109,14 @@ function refreshTokens(failedAccess: string | null): Promise<boolean> {
 
 export async function request<T>(
   path: string,
-  options: { method?: string; body?: unknown; retry?: boolean } = {},
+  options: {
+    method?: string;
+    body?: unknown;
+    retry?: boolean;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
-  const { method = 'GET', body, retry = true } = options;
+  const { method = 'GET', body, retry = true, headers = {} } = options;
   const access = tokens.access();
 
   const res = await fetch(`${BASE}${path}`, {
@@ -120,6 +125,7 @@ export async function request<T>(
     headers: {
       'content-type': 'application/json',
       ...(access ? { authorization: `Bearer ${access}` } : {}),
+      ...headers,
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -145,3 +151,15 @@ export const apiClient = {
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
 };
+
+/**
+ * Write to a farm's own routes as an administrator. The server refuses the write without a
+ * reason, and records it in the audit log. Headers are ASCII-only, so an Arabic reason is encoded.
+ */
+export function farmWrite<T>(method: string, path: string, reason: string, body?: unknown) {
+  return request<T>(path, {
+    method,
+    body,
+    headers: { 'x-nasl-admin-reason': encodeURIComponent(reason.trim()) },
+  });
+}

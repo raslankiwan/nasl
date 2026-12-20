@@ -5,9 +5,9 @@ import { User } from '../models/user.model.ts';
 /**
  * Gate the operator console.
  *
- * Being a platform admin grants access to tenant *metadata* — plans, head counts, sync health —
- * and to the shared reference libraries. It does not grant access to a farm's records; reading
- * those still requires an audited, reason-logged support session.
+ * Being a platform admin grants access to tenant metadata, the shared reference libraries, and
+ * management of any farm's records. Every write to a farm needs a reason and is audited with the
+ * record as it was (see `adminFarmData.routes.ts` and `requireFarmAccess`).
  */
 export function requirePlatformAdmin() {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {

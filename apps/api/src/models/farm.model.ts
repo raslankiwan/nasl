@@ -17,6 +17,8 @@ export interface FarmDoc {
   /** Health protocols this farm runs. Ids from the curated library in @nasl/shared. */
   protocolIds: string[];
   plan: 'free' | 'standard' | 'commercial';
+  /** Set when an administrator deletes the farm. Its records stay so the deletion can be undone. */
+  deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,6 +38,7 @@ const schema = globalSchema<FarmDoc>({
   // among them, and has to be turned on deliberately.
   protocolIds: { type: [String], default: defaultProtocolIds },
   plan: { type: String, enum: ['free', 'standard', 'commercial'], default: 'free' },
+  deletedAt: { type: Date, default: null },
 });
 
 export const Farm = model<FarmDoc>('Farm', schema);

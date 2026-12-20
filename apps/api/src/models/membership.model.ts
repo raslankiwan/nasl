@@ -15,6 +15,8 @@ export interface MembershipDoc {
   /** A visiting vet's access is time-limited (scope FR-ACC-02). */
   expiresAt?: Date | null;
   status: 'invited' | 'active' | 'revoked';
+  /** Revoked because the farm was deleted, so restoring the farm restores exactly these. */
+  revokedWithFarm?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,6 +30,7 @@ const schema = new Schema(
     invitedBy: { type: String },
     expiresAt: { type: Date, default: null },
     status: { type: String, enum: ['invited', 'active', 'revoked'], default: 'active' },
+    revokedWithFarm: { type: Boolean, default: false },
   },
   { timestamps: true, versionKey: false, _id: false },
 );

@@ -16,6 +16,7 @@ interface FarmRow {
   currency: string;
   plan: string;
   headCount: number;
+  deletedAt?: string | null;
   owner: UserSummary | null;
   createdAt: string;
 }
@@ -101,6 +102,12 @@ export function Farms() {
                     <Link to="/farms/$farmId" params={{ farmId: farm.id }}>
                       {farm.name}
                     </Link>
+                    {farm.deletedAt ? (
+                      <>
+                        {' '}
+                        <span className="pill">{t('admin:deletedState')}</span>
+                      </>
+                    ) : null}
                   </td>
                   <td data-label={t('admin:owner')}>
                     {farm.owner ? <UserLink user={farm.owner} /> : t('common:unknown')}
