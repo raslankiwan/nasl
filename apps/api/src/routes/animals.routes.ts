@@ -259,9 +259,13 @@ export function animalRoutes(config: Config): Router {
     );
   });
 
-  router.delete('/:animalId', requireFarmAccess('animals:write'), async (req, res) => {
-    const removed = await animals.softDelete(farmIdOf(req), pathParam(req, 'animalId'));
-    if (!removed) throw AppError.notFound('Animal not found');
+  /**
+   * Delete an animal entered by mistake. This is not how an animal leaves the flock — that is a
+   * status change, which keeps her history (FR-REG-07). The record is soft-deleted so a phone
+   * pulls the removal, and so an owner's slip can still be recovered within the retention window.
+   */
+  router.delete('/:animalId', requireFarmAccess('animals:delete'), async (req, res) => {
+    await animals.removeMistakenEntry(farmIdOf(req), pathParam(req, 'animalId'));
     res.status(204).end();
   });
 

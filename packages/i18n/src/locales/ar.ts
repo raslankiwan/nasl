@@ -237,6 +237,24 @@ export const ar: Translated<Catalogue> = {
     birthNumberHint:
       'يحصل كل مولود حي على رقم مزرعة دائم وفريد ورمز C، وتبقى أمه مرتبطة به في شجرة العائلة.',
     animalDetails: 'تفاصيل الحيوان',
+    deleteEntry: 'حذف هذا الإدخال',
+    deleteEntryHint:
+      'فقط لحيوان أُضيف بالخطأ. أمّا الحيوان الذي نفق أو بيع أو غادر المزرعة فسجّل له تغيير حالة، ليبقى سجله محفوظًا.',
+    deleteEntryConfirm: 'حذف {{label}} نهائيًا؟ لا يمكن التراجع عن ذلك من التطبيق.',
+    deleteEntryYes: 'نعم، احذف',
+    deleteEntryOffline: 'الحذف يحتاج إلى اتصال. حاول مجددًا عند توفر الشبكة.',
+    deleteEntryRefused:
+      'لهذا الحيوان سجلات محفوظة، لذلك لا يمكن حذفه. سجّل له تغيير حالة بدلًا من ذلك.',
+    deleteEntryRecords: 'السجلات الموجودة: {{records}}',
+    deleteRecordKinds: {
+      offspring: 'مواليد',
+      birthRecord: 'ولادة مسجّلة',
+      breeding: 'سجلات تزاوج وحمل',
+      health: 'علاجات',
+      weights: 'أوزان',
+      milk: 'سجلات حليب',
+      sales: 'عملية بيع',
+    },
     title: 'القطيع',
     animal: 'حيوان',
     animal_other: 'الحيوانات',

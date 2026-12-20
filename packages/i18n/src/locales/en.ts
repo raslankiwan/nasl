@@ -239,6 +239,24 @@ export const en = {
     birthNumberHint:
       'Every live newborn receives a unique permanent farm number and a C label. Its mother remains linked in the family tree.',
     animalDetails: 'Animal details',
+    deleteEntry: 'Delete this entry',
+    deleteEntryHint:
+      'Only for an animal added by mistake. An animal that died, was sold or left the farm should get a status change instead, which keeps its history.',
+    deleteEntryConfirm: 'Delete {{label}} permanently? This cannot be undone from the app.',
+    deleteEntryYes: 'Yes, delete',
+    deleteEntryOffline: 'Deleting needs a connection. Try again when you have signal.',
+    deleteEntryRefused:
+      'This animal already has records on file, so it cannot be deleted. Record a status change instead.',
+    deleteEntryRecords: 'On file: {{records}}',
+    deleteRecordKinds: {
+      offspring: 'offspring',
+      birthRecord: 'a recorded birth',
+      breeding: 'breeding records',
+      health: 'treatments',
+      weights: 'weights',
+      milk: 'milk records',
+      sales: 'a sale',
+    },
     title: 'Flock',
     animal: 'Animal',
     animal_other: 'Animals',

@@ -32,6 +32,7 @@ import {
 import { PregnancyTimeline } from '../../src/components/PregnancyTimeline';
 import { MotherRecord } from '../../src/components/MotherRecord';
 import { AnimalNameEditor } from '../../src/components/AnimalNameEditor';
+import { DeleteAnimalEntry } from '../../src/components/DeleteAnimalEntry';
 import { spacing, type, createThemedStyles } from '../../src/theme';
 
 interface LactationRow {
@@ -507,6 +508,14 @@ export default function AnimalScreen() {
                     ))}
                   </Card>
                 </>
+              ) : null}
+
+              {farmId && role && can(role as Role, 'animals:delete') ? (
+                <DeleteAnimalEntry
+                  farmId={farmId}
+                  animalId={animal.id}
+                  label={animalLabel(animal)}
+                />
               ) : null}
             </>
           ) : loading ? (
