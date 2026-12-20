@@ -1,9 +1,15 @@
-import type { ClientSession, FilterQuery } from 'mongoose';
+import type { ClientSession, FilterQuery, Model } from 'mongoose';
 import { CLASS_PREFIX, classificationError, type AnimalClass } from '@nasl/shared';
 import { AnimalNumberRepository } from './animalNumber.repository.ts';
 import { AppError } from '../errors.ts';
 import { Animal, type AnimalDoc } from '../models/animal.model.ts';
+import type { TenantDocument } from '../models/base.ts';
 import { Group, type GroupDoc } from '../models/group.model.ts';
+import { Abortion, Birth, Mating, PregnancyCheck, Weaning } from '../models/breeding.model.ts';
+import { HealthEvent } from '../models/health.model.ts';
+import { Lactation, MilkTestDay } from '../models/milk.model.ts';
+import { Transaction } from '../models/finance.model.ts';
+import { Weight } from '../models/weight.model.ts';
 import { TenantRepository, type RepositoryLogger } from './tenantRepository.ts';
 
 export interface AnimalFilters {
@@ -497,5 +503,53 @@ export class AnimalRepository extends TenantRepository<AnimalDoc> {
       sort: { dateOfBirth: -1 },
       includeDeleted: true,
     });
+  }
+
+  /**
+   * What on file depends on this animal. An entry made by mistake has nothing yet; anything
+   * found here is evidence that she was real, and removing her would leave records pointing at
+   * no one (a birth that counts a lamb, a treatment with no patient, a pedigree with a hole).
+   * Pen moves and status changes are deliberately not counted: they say nothing about whether
+   * the animal existed, and a mistaken entry may well have been moved once before anyone noticed.
+   */
+  async dependentRecords(farmId: string, id: string): Promise<string[]> {
+    const has = <T extends TenantDocument>(model: Model<T>, filter: FilterQuery<T>) =>
+      new TenantRepository<T>(model, undefined, this.session).exists(farmId, filter);
+    const either = (...found: Array<Promise<boolean>>) =>
+      Promise.all(found).then((all) => all.some(Boolean));
+    const asParent = { $or: [{ damId: id }, { sireId: id }] };
+    const checks: Array<[string, Promise<boolean>]> = [
+      ['offspring', has(Animal, asParent)],
+      ['birthRecord', has(Birth, { 'offspring.animalId': id })],
+      [
+        'breeding',
+        either(
+          has(Mating, asParent),
+          has(PregnancyCheck, { damId: id }),
+          has(Birth, { damId: id }),
+          has(Weaning, { damId: id }),
+          has(Abortion, { damId: id }),
+        ),
+      ],
+      ['health', has(HealthEvent, { animalId: id })],
+      ['weights', has(Weight, { animalId: id })],
+      ['milk', either(has(Lactation, { animalId: id }), has(MilkTestDay, { animalId: id }))],
+      ['sales', has(Transaction, { animalIds: id })],
+    ];
+    const found = await Promise.all(checks.map(([, check]) => check));
+    return checks.filter((_, index) => found[index]).map(([kind]) => kind);
+  }
+
+  /** Remove an animal entered by mistake. Refused once anything on file depends on her. */
+  async removeMistakenEntry(farmId: string, id: string) {
+    const animal = await this.findById(farmId, id);
+    if (!animal) throw AppError.notFound('Animal not found');
+    const records = await this.dependentRecords(farmId, id);
+    if (records.length > 0)
+      throw AppError.conflict(
+        'This animal already has records on file, so it cannot be deleted. Change its status instead.',
+        { reason: 'hasRecords', records },
+      );
+    await this.softDelete(farmId, id);
   }
 }

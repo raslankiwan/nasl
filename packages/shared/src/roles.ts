@@ -6,6 +6,8 @@ export type Role = (typeof ROLES)[number];
 export const PERMISSIONS = [
   'animals:read',
   'animals:write',
+  // Removing an animal entered by mistake. Owner only: scope FR-ACC-02 keeps deletion from managers.
+  'animals:delete',
   'breeding:write',
   'health:read',
   'health:write',
@@ -25,7 +27,9 @@ const ALL: readonly Permission[] = PERMISSIONS;
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: ALL,
-  manager: ALL.filter((p) => p !== 'billing:manage' && p !== 'farm:delete'),
+  manager: ALL.filter(
+    (p) => p !== 'billing:manage' && p !== 'farm:delete' && p !== 'animals:delete',
+  ),
   // A hired shepherd records what he sees. He never sees what the flock is worth.
   worker: ['animals:read', 'animals:write', 'breeding:write', 'health:read', 'health:write'],
   // A visiting vet touches health only, and their membership carries an expiry.

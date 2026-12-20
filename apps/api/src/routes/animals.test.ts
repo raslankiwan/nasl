@@ -2,6 +2,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Animal } from '../models/animal.model.ts';
+import { Membership } from '../models/membership.model.ts';
 import { clearDatabase, startTestMongo, stopTestMongo } from '../testing/mongo.ts';
 import { api, signInWithFarm, testApp, withServer } from '../testing/harness.ts';
 
@@ -19,7 +20,11 @@ interface ListBody {
   total: number;
 }
 interface ErrorBody {
-  error: { code: string; message: string; details?: { conflictsWith?: { id: string } } };
+  error: {
+    code: string;
+    message: string;
+    details?: { conflictsWith?: { id: string }; records?: string[] };
+  };
 }
 interface PedigreeBody {
   id: string;
@@ -522,5 +527,112 @@ test('automatic numbers are unique across simultaneous creation, edits and retri
       { species: 'sheep', sex: 'female' },
     );
     assert.equal(first.body.tagNumber, '1', 'another farm has its own sequence');
+  });
+});
+
+describe('deleting an animal entered by mistake', () => {
+  test('the owner removes it, and phones are told to drop it', async () => {
+    await withServer(testApp(), async (url) => {
+      const { session, farmId } = await signInWithFarm(url, 'delete-owner');
+      const client = api(url, session.accessToken);
+      const created = await client.post<AnimalBody>(`/v1/farms/${farmId}/animals`, ewe('1001'));
+      const since = new Date(Date.now() - 1000).toISOString();
+
+      const removed = await client.delete(`/v1/farms/${farmId}/animals/${created.body.id}`);
+      assert.equal(removed.status, 204);
+      assert.equal(
+        (await client.get(`/v1/farms/${farmId}/animals/${created.body.id}`)).status,
+        404,
+      );
+      assert.equal((await client.get<ListBody>(`/v1/farms/${farmId}/animals`)).body.total, 0);
+      const stored = await Animal.findById(created.body.id).lean();
+      assert.ok(stored?.deletedAt, 'soft-deleted, so it can be recovered within retention');
+
+      const pull = await client.post<{ changes: { animals: { deleted: string[] } } }>(
+        `/v1/farms/${farmId}/sync/pull`,
+        { lastPulledAt: since },
+      );
+      assert.deepEqual(pull.body.changes.animals.deleted, [created.body.id]);
+    });
+  });
+
+  test('managers and workers cannot delete', async () => {
+    await withServer(testApp(), async (url) => {
+      const { session, farmId } = await signInWithFarm(url, 'delete-roles');
+      const client = api(url, session.accessToken);
+      const created = await client.post<AnimalBody>(`/v1/farms/${farmId}/animals`, ewe('1001'));
+      for (const role of ['manager', 'worker']) {
+        await Membership.updateOne({ farmId }, { $set: { role } });
+        const res = await client.delete(`/v1/farms/${farmId}/animals/${created.body.id}`);
+        assert.equal(res.status, 403, role);
+      }
+      assert.equal((await Animal.findById(created.body.id).lean())?.deletedAt, null);
+    });
+  });
+
+  test("another farm's animal cannot be deleted", async () => {
+    await withServer(testApp(), async (url) => {
+      const mine = await signInWithFarm(url, 'delete-mine');
+      const theirs = await signInWithFarm(url, 'delete-theirs');
+      const created = await api(url, theirs.session.accessToken).post<AnimalBody>(
+        `/v1/farms/${theirs.farmId}/animals`,
+        ewe('1001'),
+      );
+      const res = await api(url, mine.session.accessToken).delete(
+        `/v1/farms/${mine.farmId}/animals/${created.body.id}`,
+      );
+      assert.equal(res.status, 404);
+      assert.equal((await Animal.findById(created.body.id).lean())?.deletedAt, null);
+    });
+  });
+
+  test('an animal with records on file is refused, and says which', async () => {
+    await withServer(testApp(), async (url) => {
+      const { session, farmId } = await signInWithFarm(url, 'delete-history');
+      const client = api(url, session.accessToken);
+      const path = `/v1/farms/${farmId}/animals`;
+      const adult = { dateOfBirth: '2020-01-01' };
+      const dam = await client.post<AnimalBody>(
+        path,
+        ewe('1001', { ...adult, classification: 'mother' }),
+      );
+      const sire = await client.post<AnimalBody>(
+        path,
+        ram('2001', { ...adult, classification: 'male' }),
+      );
+      const mating = await client.post(`/v1/farms/${farmId}/breeding/matings`, {
+        damId: dam.body.id,
+        sireId: sire.body.id,
+        startDate: '2026-01-10',
+      });
+      assert.equal(mating.status, 201);
+      const birth = await client.post(`/v1/farms/${farmId}/breeding/births`, {
+        damId: dam.body.id,
+        date: '2026-06-06',
+        offspring: [{ sex: 'female', outcome: 'live' }],
+      });
+      assert.equal(birth.status, 201);
+      const lamb = await Animal.findOne({ farmId, damId: dam.body.id }).lean();
+      const weighed = await client.post<AnimalBody>(path, ewe('1002'));
+      await client.post(`/v1/farms/${farmId}/weights`, {
+        animalId: weighed.body.id,
+        date: '2026-06-06',
+        kg: 40,
+      });
+
+      const expectations: Array<[string, string[]]> = [
+        // Lambing opens her lactation, so she has milk records from that day.
+        [dam.body.id, ['offspring', 'breeding', 'milk']],
+        [sire.body.id, ['offspring', 'breeding']],
+        [lamb!._id, ['birthRecord']],
+        [weighed.body.id, ['weights']],
+      ];
+      for (const [id, records] of expectations) {
+        const res = await client.delete<ErrorBody>(`${path}/${id}`);
+        assert.equal(res.status, 409);
+        assert.deepEqual(res.body.error.details?.records, records);
+        assert.equal((await Animal.findById(id).lean())?.deletedAt, null);
+      }
+    });
   });
 });
