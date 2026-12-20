@@ -621,7 +621,8 @@ describe('deleting an animal entered by mistake', () => {
       });
 
       const expectations: Array<[string, string[]]> = [
-        [dam.body.id, ['offspring', 'breeding']],
+        // Lambing opens her lactation, so she has milk records from that day.
+        [dam.body.id, ['offspring', 'breeding', 'milk']],
         [sire.body.id, ['offspring', 'breeding']],
         [lamb!._id, ['birthRecord']],
         [weighed.body.id, ['weights']],
