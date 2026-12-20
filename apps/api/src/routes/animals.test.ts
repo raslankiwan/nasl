@@ -591,18 +591,27 @@ describe('deleting an animal entered by mistake', () => {
       const { session, farmId } = await signInWithFarm(url, 'delete-history');
       const client = api(url, session.accessToken);
       const path = `/v1/farms/${farmId}/animals`;
-      const dam = await client.post<AnimalBody>(path, ewe('1001'));
-      const sire = await client.post<AnimalBody>(path, ram('2001'));
-      await client.post(`/v1/farms/${farmId}/breeding/matings`, {
+      const adult = { dateOfBirth: '2020-01-01' };
+      const dam = await client.post<AnimalBody>(
+        path,
+        ewe('1001', { ...adult, classification: 'mother' }),
+      );
+      const sire = await client.post<AnimalBody>(
+        path,
+        ram('2001', { ...adult, classification: 'male' }),
+      );
+      const mating = await client.post(`/v1/farms/${farmId}/breeding/matings`, {
         damId: dam.body.id,
         sireId: sire.body.id,
         startDate: '2026-01-10',
       });
-      await client.post(`/v1/farms/${farmId}/breeding/births`, {
+      assert.equal(mating.status, 201);
+      const birth = await client.post(`/v1/farms/${farmId}/breeding/births`, {
         damId: dam.body.id,
         date: '2026-06-06',
         offspring: [{ sex: 'female', outcome: 'live' }],
       });
+      assert.equal(birth.status, 201);
       const lamb = await Animal.findOne({ farmId, damId: dam.body.id }).lean();
       const weighed = await client.post<AnimalBody>(path, ewe('1002'));
       await client.post(`/v1/farms/${farmId}/weights`, {
