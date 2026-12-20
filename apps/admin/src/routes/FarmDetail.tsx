@@ -7,6 +7,7 @@ import { apiClient, ApiError } from '../api/client';
 import { PageHead } from '../components/Layout';
 import { UserLink, type UserSummary } from '../components/UserLink';
 import { AssignOwnerForm } from '../components/AssignOwnerForm';
+import { FarmDeletion, FarmMembers, FarmSettingsForm } from '../components/FarmManagement';
 
 interface FarmDetailBody {
   id: string;
@@ -19,6 +20,7 @@ interface FarmDetailBody {
   species: string[];
   calendarPreference: string;
   plan: string;
+  deletedAt: string | null;
   headCount: number;
   lastActivityAt: string | null;
   createdAt: string;
@@ -80,6 +82,11 @@ export function FarmDetail() {
     <>
       <Link to="/farms">{t('admin:farms')}</Link>
       <PageHead title={data.name}>
+        {data.deletedAt ? null : (
+          <Link className="btn" to="/farms/$farmId/records" params={{ farmId }}>
+            {t('admin:manageRecords')}
+          </Link>
+        )}
         <button
           type="button"
           className="primary"
@@ -92,6 +99,11 @@ export function FarmDetail() {
           {t('admin:changeOwner')}
         </button>
       </PageHead>
+      {data.deletedAt ? (
+        <div className="notice danger" role="status">
+          {t('admin:farmDeletedNotice')}
+        </div>
+      ) : null}
       <p>
         {t('admin:owner')}: {data.owner ? <UserLink user={data.owner} /> : t('common:unknown')}
       </p>
@@ -176,36 +188,9 @@ export function FarmDetail() {
         </form>
       </div>
 
-      <div className="table-wrap">
-        <table className="responsive-table" role="table">
-          <thead>
-            <tr>
-              <th>{t('admin:members')}</th>
-              <th>{t('admin:role')}</th>
-              <th>{t('admin:memberStatus')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.members.map((m) => (
-              <tr key={m.userId}>
-                <td data-label={t('admin:members')}>
-                  <UserLink
-                    user={{ id: m.userId, name: m.name, email: m.email, username: m.username }}
-                  />
-                </td>
-                <td data-label={t('admin:role')}>{t(`roles:${m.role}` as 'roles:owner')}</td>
-                <td data-label={t('admin:memberStatus')}>
-                  <span className={`pill${m.status === 'active' ? ' good' : ''}`}>
-                    {t(
-                      `admin:membershipStates.${m.expiresAt && new Date(m.expiresAt).getTime() < Date.now() && m.status === 'active' ? 'expired' : m.status}` as 'admin:membershipStates.active',
-                    )}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {data.deletedAt ? null : <FarmSettingsForm key={data.name} farm={data} />}
+      <FarmMembers farm={data} />
+      <FarmDeletion farm={data} />
     </>
   );
 }

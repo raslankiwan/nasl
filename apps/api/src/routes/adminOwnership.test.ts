@@ -78,7 +78,9 @@ describe('operator ownership changes', () => {
         (await api(url, next.accessToken).get(`/v1/farms/${otherFarm.body.id}`)).status,
         403,
       );
-      assert.equal((await api(url, staff.accessToken).get(`/v1/farms/${farmId}`)).status, 403);
+      // The operator reads through admin access, not a membership the transfer handed them.
+      assert.equal((await api(url, staff.accessToken).get(`/v1/farms/${farmId}`)).status, 200);
+      assert.equal(await Membership.exists({ farmId, userId: staff.user.id }), null);
       const profile = await api(url, next.accessToken).get<{
         farms: Array<{ farmId: string; role: string }>;
       }>('/v1/auth/me');

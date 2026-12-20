@@ -18,6 +18,7 @@ import { createFarmSchema } from '../http/farmInput.ts';
 import { reviewAccount } from '../services/accountApproval.service.ts';
 import { changeFarmOwner } from '../services/farmOwnership.service.ts';
 import { adminInvitationsRoutes } from './adminInvitations.routes.ts';
+import { adminFarmDataRoutes } from './adminFarmData.routes.ts';
 import type { InvitationMailer } from '../auth/invitationEmail.ts';
 
 const directoryQuery = z.object({
@@ -80,6 +81,7 @@ export function adminRoutes(config: Config, mailer?: InvitationMailer): Router {
   const router = Router();
   router.use(requireAuth(config.JWT_SECRET), requirePlatformAdmin());
   router.use('/invitations', adminInvitationsRoutes(config, mailer));
+  router.use('/farms/:farmId', adminFarmDataRoutes(config.NODE_ENV === 'production'));
 
   // -------------------------------------------------------------------------
   // Dashboard
@@ -87,7 +89,7 @@ export function adminRoutes(config: Config, mailer?: InvitationMailer): Router {
 
   router.get('/stats', async (_req, res) => {
     const [farms, users, animals, byPlan] = await Promise.all([
-      Farm.countDocuments().exec(),
+      Farm.countDocuments({ deletedAt: null }).exec(),
       User.countDocuments().exec(),
       Animal.countDocuments({ deletedAt: null, status: 'active' }).exec(),
       Farm.aggregate<{ _id: string; count: number }>([
@@ -184,6 +186,7 @@ export function adminRoutes(config: Config, mailer?: InvitationMailer): Router {
           species: f.species,
           headCount: headCount.get(f._id) ?? 0,
           ownerUserId: f.ownerUserId,
+          deletedAt: f.deletedAt?.toISOString() ?? null,
           owner: owner
             ? {
                 id: owner._id,
@@ -232,6 +235,7 @@ export function adminRoutes(config: Config, mailer?: InvitationMailer): Router {
       species: farm.species,
       calendarPreference: farm.calendarPreference,
       plan: farm.plan,
+      deletedAt: farm.deletedAt?.toISOString() ?? null,
       headCount,
       // A proxy for sync health until the sync endpoints land in Increment 5.
       lastActivityAt: lastChange?.updatedAt?.toISOString() ?? null,

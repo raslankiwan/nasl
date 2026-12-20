@@ -14,6 +14,7 @@ import { NotStaff } from './routes/NotStaff';
 import { Dashboard } from './routes/Dashboard';
 import { Farms } from './routes/Farms';
 import { FarmDetail } from './routes/FarmDetail';
+import { FarmRecords } from './routes/FarmRecords';
 import { Products } from './routes/Products';
 import { Audit } from './routes/Audit';
 import { Users } from './routes/Users';
@@ -38,6 +39,11 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: Dashboard }),
   createRoute({ getParentRoute: () => rootRoute, path: '/farms', component: Farms }),
   createRoute({ getParentRoute: () => rootRoute, path: '/farms/$farmId', component: FarmDetail }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/farms/$farmId/records',
+    component: FarmRecords,
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/users', component: Users }),
   createRoute({ getParentRoute: () => rootRoute, path: '/users/$userId', component: UserDetail }),
   createRoute({ getParentRoute: () => rootRoute, path: '/products', component: Products }),

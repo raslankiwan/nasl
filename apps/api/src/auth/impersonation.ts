@@ -186,15 +186,46 @@ export async function authorizeImpersonation(
   };
   res.set('Cache-Control', 'no-store');
   if (read || !farm || path.endsWith('/sync/pull')) return;
-  const requestId = randomUUID();
-  const context = { requestId, sessionId, method: req.method, path };
-  // Persist intent before dispatch. If auditing is down, no mutation is allowed through.
-  await recordAudit({
+  await auditMutation(req, res, {
     actorId: session.adminId,
-    action: 'impersonation.change.requested',
+    action: 'impersonation.change',
     targetType: 'user',
     targetId: userId,
     reason: session.reason,
+    context: { sessionId },
+  });
+}
+
+/**
+ * Persist a privileged mutation's intent before it is dispatched, and its outcome after.
+ *
+ * Used by support sessions and by an administrator's direct farm access. If the audit store is
+ * down, the intent write throws and the mutation never reaches its handler.
+ */
+export async function auditMutation(
+  req: Request,
+  res: Response,
+  entry: {
+    actorId: string;
+    action: string;
+    targetType: string;
+    targetId: string;
+    reason: string;
+    context: Record<string, unknown>;
+  },
+) {
+  const path = req.originalUrl.split('?')[0]!;
+  const requestId = randomUUID();
+  const context = { requestId, ...entry.context, method: req.method, path };
+  const base = {
+    actorId: entry.actorId,
+    targetType: entry.targetType,
+    targetId: entry.targetId,
+    reason: entry.reason,
+  };
+  await recordAudit({
+    ...base,
+    action: `${entry.action}.requested`,
     after: { ...context, input: auditInput(req.body) },
   });
   let output: unknown;
@@ -206,16 +237,11 @@ export async function authorizeImpersonation(
   const end = res.end.bind(res);
   res.end = ((...args: Parameters<Response['end']>) => {
     void recordAudit({
-      actorId: session.adminId,
-      action: 'impersonation.change.completed',
-      targetType: 'user',
-      targetId: userId,
-      reason: session.reason,
+      ...base,
+      action: `${entry.action}.completed`,
       after: { ...context, status: res.statusCode, output, succeeded: res.statusCode < 400 },
     })
-      .catch((error: unknown) =>
-        req.log?.error({ err: error, ...context }, 'Support outcome audit failed'),
-      )
+      .catch((error: unknown) => req.log?.error({ err: error, ...context }, 'Outcome audit failed'))
       .finally(() => end(...args));
     return res;
   }) as Response['end'];

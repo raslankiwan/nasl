@@ -1,5 +1,20 @@
 # Delivery plan
 
+## Administrator farm data management (20 December 2026)
+
+- [x] Admin > Farm > Manage farm records lists every record type, adds records through the farm's
+      own validated routes, and corrects, deletes and restores them. Every write needs a reason and
+      is audited with the full record before and after; deletes are soft and reach phones by sync.
+- [x] Safety rails: a treatment's date, product and withdrawal dates are not editable, and it cannot
+      be deleted while its withdrawal runs. A mating's start date is not editable (it fixes the due
+      date); delete and record again. Breeding corrections replay the mother's repro state, weight
+      corrections recompute the last weight. Animals still refuse deletion while records exist.
+- [x] Farm settings, members (add, change role or end date, remove, give back) and farm deletion
+      with typed-name confirmation. Deletion revokes access and keeps the records; restoring gives
+      back exactly the memberships it removed.
+- [ ] Trade-off: deleting a sale or birth record does not undo the animal's status or remove the
+      lambs it created. Change those on the animal itself.
+
 ## Filtered flock count (3 November 2026)
 
 - [x] The roster header counts the displayed animals after class, status and search filters.

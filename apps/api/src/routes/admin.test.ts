@@ -112,9 +112,10 @@ describe('tenant directory', () => {
         farms: Array<{ farmId: string; role: string }>;
       }>('/v1/auth/me');
       assert.deepEqual(profile.body.farms, [{ farmId: created.body.id, role: 'owner' }]);
+      // Staff can read the farm they created through admin access, without becoming a member.
       assert.equal(
         (await api(url, staff.accessToken).get(`/v1/farms/${created.body.id}`)).status,
-        403,
+        200,
       );
 
       const audit = await AuditLog.findOne({ targetId: created.body.id }).lean();
